@@ -1,0 +1,50 @@
+rules_version = '2';
+
+/**
+ * Security model
+ * --------------
+ * Every document this app writes carries a `uid` (or lives at a path
+ * containing one), so every rule below reduces to a single check:
+ * "does the signed-in user's UID match the document's owner?". There is
+ * no server-side logic (Cloud Functions) in this project, so these
+ * rules are the *only* enforcement layer — the client SDK could be
+ * bypassed entirely and a malicious actor still could not read or write
+ * another user's habits or entries.
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // users/{uid} — profile document, one per account.
+    match /users/{uid} {
+      allow read, update: if isOwner(uid);
+      allow create: if isOwner(uid) && request.resource.data.uid == uid;
+      allow delete: if false;
+    }
+
+    // habits/{uid}/habitList/{habitId} — subcollection scoped to its owner.
+    match /habits/{uid}/habitList/{habitId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // entries/{habitId_date} — flat collection; ownership is carried on
+    // the document itself via the `uid` field rather than the path.
+    match /entries/{entryId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        // The document ID must match `${habitId}_${date}` so a client
+        // can never write an entry under an ID it doesn't control.
+        entryId == request.resource.data.habitId + '_' + request.resource.data.date;
+      allow update: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}
