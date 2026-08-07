@@ -32,6 +32,14 @@ function mapHabitDoc(id: string, uid: string, data: Record<string, unknown>): Ha
         : new Date().toISOString(),
   };
 }
+// ...imports iguales, agrego updateDoc ya estaba importado
+
+export async function updateHabit(uid: string, habitId: string, input: NewHabit): Promise<void> {
+  const ref = doc(db, 'habits', uid, 'habitList', habitId);
+  await updateDoc(ref, { ...input });
+}
+
+// archiveHabit ya existente, sin cambios — lo reutilizo como "delete"
 
 /**
  * Live-subscribes to a user's non-archived habits, ordered by creation

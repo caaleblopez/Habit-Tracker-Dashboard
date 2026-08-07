@@ -1,94 +1,143 @@
-import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { buildCalendarGrid } from '@/algorithms';
+import { createContext, useMemo, useState, type ReactNode } from 'react';
+
 import { useAuth } from '@/hooks/useAuth';
-import { useHabitEntries } from '@/hooks/useHabitEntries';
 import { useHabits } from '@/hooks/useHabits';
-import { useHabitStats } from '@/hooks/useHabitStats';
-import { createHabit as createHabitService } from '@/services/habits.service';
-import { setActiveHabit as persistActiveHabit } from '@/services/auth.service';
-import { toggleDay as toggleDayService } from '@/services/entries.service';
-import type { CalendarDay, Habit, HabitStats, NewHabit } from '@/types';
-import { buildTrailingWeeksRange, toDateKey } from '@/utils/dateUtils';
+
+import {
+  createHabit as createHabitService,
+  updateHabit as updateHabitService,
+  archiveHabit,
+} from '@/services/habits.service';
+
+import {
+  toggleDay as toggleDayService,
+  setDayNote as setDayNoteService,
+  deleteDayNote as deleteDayNoteService,
+} from '@/services/entries.service';
+
+import type { Habit, NewHabit } from '@/types';
 
 interface HabitContextValue {
   habits: Habit[];
-  activeHabit: Habit | null;
-  selectHabit: (habitId: string) => void;
+  filteredHabits: Habit[];
+  categoryFilter: string | null;
+  setCategoryFilter: (categoryId: string |null) => void;
+
   addHabit: (input: NewHabit) => Promise<void>;
-  calendarDays: CalendarDay[];
-  stats: HabitStats;
-  toggleDay: (date: Date) => Promise<void>;
+  updateHabit: (habitId: string, input: NewHabit) => Promise<void>;
+  deleteHabit: (habitId: string) => Promise<void>;
+
+  toggleDay: (
+    habitId: string,
+    date: Date,
+    currentlyCompleted: boolean
+  ) => Promise<void>;
+
+  setDayNote: (
+    habitId: string,
+    date: Date,
+    note: string
+  ) => Promise<void>;
+
+  deleteDayNote: (
+    habitId: string,
+    date: Date
+  ) => Promise<void>;
+
   isLoading: boolean;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const HabitContext = createContext<HabitContextValue | undefined>(undefined);
+export const HabitContext = createContext<HabitContextValue | undefined>(
+  undefined
+);
 
 /**
- * Owns every piece of state the dashboard needs: the user's habit list,
- * which one is "active", its entries for the visible calendar range, and
- * the stats derived from them. See README → "Why Context API was
- * enough" for the reasoning behind keeping this as one Context instead
- * of introducing Redux/Zustand.
+ * Owns the habit list, the category filter, and write actions.
+ * Per-habit calendar/stats state now lives in useHabitCalendar,
+ * used independently by each HabitCard.
  */
-export function HabitProvider({ children }: { children: ReactNode }) {
-  const { user, profile, refreshProfile } = useAuth();
+export function HabitProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const { user } = useAuth();
   const uid = user?.uid ?? null;
 
-  const { habits, isLoading: habitsLoading } = useHabits(uid);
-  const [activeHabitId, setActiveHabitId] = useState<string | null>(null);
+  const { habits, isLoading } = useHabits(uid);
 
-  // Once habits load, default to the profile's saved active habit, or the
-  // first habit available.
-  useEffect(() => {
-    if (activeHabitId || habits.length === 0) return;
-    setActiveHabitId(profile?.activeHabitId ?? habits[0].id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [habits, profile]);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
-  const activeHabit = useMemo(
-    () => habits.find((habit) => habit.id === activeHabitId) ?? null,
-    [habits, activeHabitId],
+  const filteredHabits = useMemo(
+    () =>
+      categoryFilter
+        ? habits.filter((habit) => habit.categoryId === categoryFilter)
+        : habits,
+    [habits, categoryFilter]
   );
 
-  const { start, end } = useMemo(() => buildTrailingWeeksRange(new Date()), []);
-  const { entries, isLoading: entriesLoading } = useHabitEntries(
-    activeHabit?.id ?? null,
-    start,
-    end,
-  );
-
-  const calendarDays = useMemo(() => buildCalendarGrid(entries, start, end), [entries, start, end]);
-  const stats = useHabitStats(entries);
-
-  const selectHabit = (habitId: string) => {
-    setActiveHabitId(habitId);
-    if (uid) void persistActiveHabit(uid, habitId).then(refreshProfile);
-  };
-
-  const addHabit = async (input: NewHabit) => {
+  const addHabit = async (input: NewHabit): Promise<void> => {
     if (!uid) return;
-    const newId = await createHabitService(uid, input);
-    selectHabit(newId);
+    await createHabitService(uid, input);
   };
 
-  const toggleDay = async (date: Date) => {
-    if (!uid || !activeHabit) return;
-    const dateKey = toDateKey(date);
-    const existing = calendarDays.find((day) => day.date === dateKey);
-    await toggleDayService(uid, activeHabit.id, date, existing?.completed ?? false);
+  const updateHabit = async (
+    habitId: string,
+    input: NewHabit
+  ): Promise<void> => {
+    if (!uid) return;
+    await updateHabitService(uid, habitId, input);
+  };
+
+  const deleteHabit = async (habitId: string): Promise<void> => {
+    if (!uid) return;
+    await archiveHabit(uid, habitId);
+  };
+
+  const toggleDay = async (
+    habitId: string,
+    date: Date,
+    currentlyCompleted: boolean
+  ): Promise<void> => {
+    if (!uid) return;
+    await toggleDayService(uid, habitId, date, currentlyCompleted);
+  };
+
+  const setDayNote = async (
+    habitId: string,
+    date: Date,
+    note: string
+  ): Promise<void> => {
+    if (!uid) return;
+    await setDayNoteService(uid, habitId, date, note);
+  };
+
+  const deleteDayNote = async (
+    habitId: string,
+    date: Date
+  ): Promise<void> => {
+    if (!uid) return;
+    await deleteDayNoteService(uid, habitId, date);
   };
 
   const value: HabitContextValue = {
     habits,
-    activeHabit,
-    selectHabit,
+    filteredHabits,
+    categoryFilter,
+    setCategoryFilter,
     addHabit,
-    calendarDays,
-    stats,
+    updateHabit,
+    deleteHabit,
     toggleDay,
-    isLoading: habitsLoading || entriesLoading,
+    setDayNote,
+    deleteDayNote,
+    isLoading,
   };
 
-  return <HabitContext.Provider value={value}>{children}</HabitContext.Provider>;
+  return (
+    <HabitContext.Provider value={value}>
+      {children}
+    </HabitContext.Provider>
+  );
 }

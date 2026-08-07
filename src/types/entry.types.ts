@@ -24,16 +24,14 @@
  * depend on a query result instead of being derivable client-side.
  */
 export interface HabitEntry {
-  /** `${habitId}_${date}` — also used as the Firestore document ID. */
   id: string;
   uid: string;
   habitId: string;
-  /** ISO date, `yyyy-MM-dd`, always in the user's local calendar day. */
   date: string;
   completed: boolean;
-  updatedAt: string; // ISO-8601
+  note: string | null;
+  updatedAt: string;
 }
-
 /** Lightweight shape used while building the calendar grid client-side. */
 export interface CalendarDay {
   date: string; // yyyy-MM-dd
