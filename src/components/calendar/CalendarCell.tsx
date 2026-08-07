@@ -1,20 +1,15 @@
 import { memo } from 'react';
 import type { CalendarDay } from '@/types';
+import { intensityColor } from '@/utils/colorUtils';
 import { fromDateKey } from '@/utils/dateUtils';
 
 interface CalendarCellProps {
   day: CalendarDay;
+  color: string;
   onToggle: (date: Date) => void;
+  onSelect?: (date: Date) => void;
+  isSelected?: boolean;
 }
-
-const INTENSITY_CLASSES: Record<number, string> = {
-  0: 'bg-streak-0',
-  1: 'bg-streak-1',
-  2: 'bg-streak-2',
-  3: 'bg-streak-3',
-  4: 'bg-streak-4',
-  5: 'bg-streak-5',
-};
 
 function formatCellDate(dateKey: string): string {
   return fromDateKey(dateKey).toLocaleDateString(undefined, {
@@ -25,28 +20,41 @@ function formatCellDate(dateKey: string): string {
 }
 
 /**
- * A single day in the contribution calendar. Memoized because a trailing
- * 53-week grid renders ~371 of these — without memoization, every toggle
- * would re-render the entire grid instead of just the affected column.
+ * A single day cell. Color now comes from the habit itself (see
+ * utils/colorUtils) instead of a fixed `bg-streak-N` class — this is why
+ * the background is an inline style rather than a Tailwind class: it's
+ * computed per-habit, per-render, so it can't be a static utility class.
  */
-function CalendarCellComponent({ day, onToggle }: CalendarCellProps) {
+function CalendarCellComponent({ day, color, onToggle, onSelect, isSelected }: CalendarCellProps) {
   const isDisabled = day.isFuture;
-  const label = `${day.completed ? 'Completed' : 'Not completed'} — ${formatCellDate(day.date)}`;
+  const label = `${day.completed ? 'Completado' : 'Sin completar'} — ${formatCellDate(day.date)}`;
 
   return (
     <button
       type="button"
       disabled={isDisabled}
-      onClick={() => onToggle(fromDateKey(day.date))}
+      onClick={() => {
+        if (onSelect) onSelect(fromDateKey(day.date));
+        else onToggle(fromDateKey(day.date));
+      }}
       title={label}
       aria-label={label}
       aria-pressed={day.completed}
-      className={`group relative h-3 w-3 rounded-[3px] transition-transform duration-150 ${INTENSITY_CLASSES[day.intensity]} ${
+      style={{ backgroundColor: intensityColor(color, day.intensity) }}
+      className={`group relative h-7 w-7 rounded-md transition-transform duration-150 ${
         isDisabled
           ? 'cursor-not-allowed opacity-40'
-          : 'cursor-pointer hover:scale-125 hover:ring-2 hover:ring-accent/50'
-      } ${day.isToday ? 'ring-1 ring-accent' : ''}`}
-    />
+          : 'cursor-pointer hover:scale-110'
+      } ${day.isToday ? 'ring-2 ring-offset-2 ring-offset-surface-raised' : ''} ${
+        isSelected ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface-raised' : ''
+      }`}
+    >
+      {day.inCurrentMonth && (
+        <span className="text-[10px] font-medium text-ink/70 mix-blend-luminosity">
+          {fromDateKey(day.date).getDate()}
+        </span>
+      )}
+    </button>
   );
 }
 

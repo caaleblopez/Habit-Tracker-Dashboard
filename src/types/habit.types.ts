@@ -11,12 +11,14 @@ export interface Habit {
   id: string;
   uid: string;
   name: string;
-  /** Single emoji used as a lightweight icon — avoids an icon-asset dependency. */
-  emoji: string;
-  /** Tailwind-independent hex accent, reserved for future multi-habit theming. */
+  categoryId: string;
+  /** Key into ICON_MAP (constants/categories.ts) — replaces the old emoji field. */
+  iconId: string;
+  /** Hex accent driving both the habit's icon tint and its calendar palette. */
   color: string;
+  description: string;
   createdAt: string; // ISO-8601
   archived: boolean;
 }
 
-export type NewHabit = Pick<Habit, 'name' | 'emoji' | 'color'>;
+export type NewHabit = Pick<Habit, 'name' | 'categoryId' | 'iconId' | 'color' | 'description'>;

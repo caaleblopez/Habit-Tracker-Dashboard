@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   query,
   serverTimestamp,
@@ -15,7 +16,6 @@ import { toDateKey } from '@/utils/dateUtils';
 
 const ENTRIES_COLLECTION = 'entries';
 
-/** Deterministic document ID — see types/entry.types.ts for why this matters. */
 function entryDocId(habitId: string, dateKey: string): string {
   return `${habitId}_${dateKey}`;
 }
@@ -31,6 +31,7 @@ function mapEntryDoc(id: string, data: Record<string, unknown>): HabitEntry {
     habitId: data.habitId as string,
     date: data.date as string,
     completed: (data.completed as boolean) ?? false,
+    note: (data.note as string | null) ?? null,
     updatedAt:
       typeof (data.updatedAt as { toDate?: () => Date } | undefined)?.toDate === 'function'
         ? (data.updatedAt as { toDate: () => Date }).toDate().toISOString()
@@ -38,14 +39,6 @@ function mapEntryDoc(id: string, data: Record<string, unknown>): HabitEntry {
   };
 }
 
-/**
- * Live-subscribes to every entry for `habitId` whose `date` falls inside
- * `[start, end]` (inclusive). This is the single query that powers both
- * the dashboard stats and the contribution calendar — one composite
- * index (`habitId` ASC, `date` ASC, see firestore.indexes.json) serves
- * every range the UI ever asks for, from "this month" to "the trailing
- * year".
- */
 export function subscribeToEntriesInRange(
   habitId: string,
   start: Date,
@@ -65,30 +58,43 @@ export function subscribeToEntriesInRange(
   });
 }
 
-/**
- * Marks a day complete. Uses `setDoc` against the deterministic document
- * ID — a single targeted write, no read required first.
- */
 export async function markDayComplete(uid: string, habitId: string, date: Date): Promise<void> {
   const dateKey = toDateKey(date);
+  const existing = await getDoc(entryRef(habitId, dateKey));
   await setDoc(entryRef(habitId, dateKey), {
     uid,
     habitId,
     date: dateKey,
     completed: true,
+    note: existing.exists() ? ((existing.data().note as string | null) ?? null) : null,
     updatedAt: serverTimestamp(),
   });
 }
 
 /**
- * Unmarks a day. Deletes the document rather than writing
- * `completed: false`, so the collection only ever holds meaningful
- * "this day happened" records — keeping both storage and the range
- * query's result set as small as possible.
+ * Unmarks a day. If the entry carries a note, the document is kept (only
+ * `completed` flips to false) so the note survives — deleting it would
+ * silently destroy user-written content. Only entries with no note and
+ * no longer completed are actually removed, keeping the collection free
+ * of empty documents.
  */
-export async function unmarkDay(habitId: string, date: Date): Promise<void> {
+export async function unmarkDay(uid: string, habitId: string, date: Date): Promise<void> {
   const dateKey = toDateKey(date);
-  await deleteDoc(entryRef(habitId, dateKey));
+  const existing = await getDoc(entryRef(habitId, dateKey));
+  const note = existing.exists() ? ((existing.data().note as string | null) ?? null) : null;
+
+  if (note && note.trim().length > 0) {
+    await setDoc(entryRef(habitId, dateKey), {
+      uid,
+      habitId,
+      date: dateKey,
+      completed: false,
+      note,
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    await deleteDoc(entryRef(habitId, dateKey));
+  }
 }
 
 export async function toggleDay(
@@ -98,8 +104,49 @@ export async function toggleDay(
   currentlyCompleted: boolean,
 ): Promise<void> {
   if (currentlyCompleted) {
-    await unmarkDay(habitId, date);
+    await unmarkDay(uid, habitId, date);
   } else {
     await markDayComplete(uid, habitId, date);
+  }
+}
+
+/** Sets or updates a day's note without touching its completed state. */
+export async function setDayNote(
+  uid: string,
+  habitId: string,
+  date: Date,
+  note: string,
+): Promise<void> {
+  const dateKey = toDateKey(date);
+  const existing = await getDoc(entryRef(habitId, dateKey));
+  const completed = existing.exists() ? ((existing.data().completed as boolean) ?? false) : false;
+
+  await setDoc(entryRef(habitId, dateKey), {
+    uid,
+    habitId,
+    date: dateKey,
+    completed,
+    note,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** Removes a day's note. Deletes the whole document if the day is also not completed. */
+export async function deleteDayNote(uid: string, habitId: string, date: Date): Promise<void> {
+  const dateKey = toDateKey(date);
+  const existing = await getDoc(entryRef(habitId, dateKey));
+  const completed = existing.exists() ? ((existing.data().completed as boolean) ?? false) : false;
+
+  if (completed) {
+    await setDoc(entryRef(habitId, dateKey), {
+      uid,
+      habitId,
+      date: dateKey,
+      completed: true,
+      note: null,
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    await deleteDoc(entryRef(habitId, dateKey));
   }
 }

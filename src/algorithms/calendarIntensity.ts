@@ -38,6 +38,7 @@ export function buildCalendarGrid(
   start: Date,
   end: Date,
   today: Date = new Date(),
+  referenceMonth: Date = today, // NEW
 ): CalendarDay[] {
   const completedByDate = new Map<string, boolean>();
   for (const entry of entries) {
@@ -45,8 +46,10 @@ export function buildCalendarGrid(
   }
 
   const todayKey = toDateKey(today);
-  const referenceMonth = today.getMonth();
-  const referenceYear = today.getFullYear();
+  const refMonth = referenceMonth.getMonth();
+  const refYear = referenceMonth.getFullYear();
+  // ...resto igual, solo cambia:
+  // inCurrentMonth: date.getMonth() === refMonth && date.getFullYear() === refYear,
 
   const days: CalendarDay[] = [];
   let runLength = 0;
@@ -65,8 +68,7 @@ export function buildCalendarGrid(
       completed,
       runLength,
       intensity: intensityForRunLength(runLength),
-      inCurrentMonth: date.getMonth() === referenceMonth && date.getFullYear() === referenceYear,
-      isToday: key === todayKey,
+   inCurrentMonth: date.getMonth() === refMonth && date.getFullYear() === refYear,      isToday: key === todayKey,
       isFuture,
     });
   }

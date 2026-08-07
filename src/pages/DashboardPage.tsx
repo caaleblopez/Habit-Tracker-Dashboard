@@ -1,58 +1,86 @@
-import { ContributionCalendar } from '@/components/calendar';
-import { StatsPanel } from '@/components/dashboard';
-import { Navbar, Sidebar } from '@/components/layout';
-import { LoadingSpinner } from '@/components/ui';
+import { useState } from 'react';
+import { Plus, Sprout } from 'lucide-react';
+import { CategoryFilterBar, HabitCalendarCard } from '@/components/dashboard';
+import { HabitForm } from '@/components/habits';
+import { Navbar } from '@/components/layout';
+import { LoadingSpinner, Modal } from '@/components/ui';
 import { useHabitDashboard } from '@/hooks/useHabitDashboard';
 import { useToast } from '@/hooks/useToast';
-import { monthLabel } from '@/utils/dateUtils';
+import type { NewHabit } from '@/types';
 
 export function DashboardPage() {
-  const { habits, activeHabit, calendarDays, stats, toggleDay, isLoading } = useHabitDashboard();
+  const {
+    habits,
+    filteredHabits,
+    categoryFilter,
+    setCategoryFilter,
+    addHabit,
+    toggleDay,
+    setDayNote,
+    deleteDayNote,
+    isLoading,
+  } = useHabitDashboard();
   const { showToast } = useToast();
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
-  const handleToggle = (date: Date) => {
-    void toggleDay(date).catch(() => {
-      showToast('Could not update that day. Please try again.', 'error');
-    });
+  const handleCreateHabit = async (input: NewHabit) => {
+    try {
+      await addHabit(input);
+      showToast(`"${input.name}" creado.`, 'success');
+      setIsFormOpen(false);
+    } catch {
+      showToast('No se pudo crear el hábito. Inténtalo de nuevo.', 'error');
+    }
   };
 
   return (
     <div className="min-h-screen bg-surface">
       <Navbar />
-      <div className="flex">
-        <Sidebar />
 
-        <main className="flex-1 px-6 py-8 lg:px-10">
-          <div className="mx-auto max-w-5xl">
-            {habits.length === 0 && !isLoading ? (
-              <EmptyState />
-            ) : (
-              <>
-                <header className="mb-6 flex items-center justify-between">
-                  <div>
-                    <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-ink">
-                      <span aria-hidden="true">{activeHabit?.emoji}</span>
-                      {activeHabit?.name ?? 'Loading…'}
-                    </h1>
-                    <p className="mt-1 text-sm text-ink-muted">{monthLabel(new Date())}</p>
-                  </div>
-                  {isLoading && <LoadingSpinner size="sm" label="Syncing your data" />}
-                </header>
-
-                <div className="mb-6">
-                  <StatsPanel stats={stats} />
-                </div>
-
-                <ContributionCalendar
-                  days={calendarDays}
-                  onToggle={handleToggle}
-                  isLoading={isLoading}
-                />
-              </>
-            )}
+      <main className="px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-3xl">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <CategoryFilterBar activeCategoryId={categoryFilter} onChange={setCategoryFilter} />
+            <button
+              type="button"
+              onClick={() => setIsFormOpen(true)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-hover"
+              aria-label="Agregar nuevo hábito"
+              title="Agregar nuevo hábito"
+            >
+              <Plus size={18} />
+            </button>
           </div>
-        </main>
-      </div>
+
+          {isLoading && habits.length === 0 && (
+            <div className="flex justify-center py-16">
+              <LoadingSpinner label="Cargando tus hábitos" />
+            </div>
+          )}
+
+          {!isLoading && habits.length === 0 && <EmptyState />}
+
+          {!isLoading && habits.length > 0 && filteredHabits.length === 0 && (
+            <p className="py-16 text-center text-sm text-ink-faint">
+              Ningún hábito coincide con este filtro.
+            </p>
+          )}
+
+          {filteredHabits.map((habit) => (
+            <HabitCalendarCard
+              key={habit.id}
+              habit={habit}
+              onToggleDay={toggleDay}
+              onSaveNote={setDayNote}
+              onDeleteNote={deleteDayNote}
+            />
+          ))}
+        </div>
+      </main>
+
+      <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title="Nuevo hábito">
+        <HabitForm onSubmit={handleCreateHabit} onDone={() => setIsFormOpen(false)} />
+      </Modal>
     </div>
   );
 }
@@ -60,13 +88,11 @@ export function DashboardPage() {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-24 text-center">
-      <span className="mb-3 text-3xl" aria-hidden="true">
-        🌱
-      </span>
-      <h2 className="text-lg font-semibold text-ink">Create your first habit</h2>
+      <Sprout size={32} className="mb-3 text-ink-faint" aria-hidden="true" />
+      <h2 className="text-lg font-semibold text-ink">Crea tu primer hábito</h2>
       <p className="mt-1 max-w-xs text-sm text-ink-muted">
-        Use the <strong>＋</strong> button in the sidebar to start tracking something you want to
-        stay consistent with.
+        Usa el botón <strong>＋</strong> para empezar a seguir algo con lo que quieras ser
+        constante.
       </p>
     </div>
   );
