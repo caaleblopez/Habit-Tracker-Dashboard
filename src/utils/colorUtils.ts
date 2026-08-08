@@ -1,20 +1,18 @@
-/** Converts `#RRGGBB` to an `{r,g,b}` triple. Falls back to black on malformed input. */
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const clean = hex.replace('#', '');
-  const value = clean.length === 3
-    ? clean.split('').map((c) => c + c).join('')
-    : clean;
+  const value = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
   const int = parseInt(value, 16);
   return { r: (int >> 16) & 255, g: (int >> 8) & 255, b: int & 255 };
 }
 
 /**
- * Per-habit intensity scale: instead of a fixed neutral streak-0..5
- * palette, every habit renders its own color at increasing opacity —
- * matching the reference design (empty = faint tint, completed = solid).
- * Index 0 = no data, index 5 = longest run bucket.
+ * Per-habit intensity scale. Raised the floor from 0.10 to 0.55 — a
+ * single completed day needs to read clearly as "done" at a glance, not
+ * just marginally darker than an empty cell. The climb from there stays
+ * gentle since visual distinction between a 3-day and 90-day streak
+ * matters less than "is this day done or not" being obvious immediately.
  */
-const INTENSITY_ALPHA = [0.10, 0.28, 0.46, 0.64, 0.82, 1] as const;
+const INTENSITY_ALPHA = [0.08, 0.55, 0.68, 0.8, 0.9, 1] as const;
 
 export function intensityColor(hex: string, intensity: number): string {
   const { r, g, b } = hexToRgb(hex);

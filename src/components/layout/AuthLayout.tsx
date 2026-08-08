@@ -1,3 +1,4 @@
+import { LayoutDashboard } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface AuthLayoutProps {
@@ -17,8 +18,8 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
     <div className="flex min-h-screen items-center justify-center bg-surface-sunken px-4">
       <div className="w-full max-w-sm animate-fade-in">
         <div className="mb-8 flex flex-col items-center text-center">
-          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-xl text-white shadow-card">
-            📊
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-white shadow-card">
+            <LayoutDashboard size={22} aria-hidden="true" />
           </span>
           <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
           <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
