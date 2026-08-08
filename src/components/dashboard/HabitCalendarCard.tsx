@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Flame, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { MonthCalendar } from '@/components/calendar';
-import { StatsPanel } from './StatsPanel';
 import { DeleteHabitModal, HabitForm } from '@/components/habits';
 import { Modal } from '@/components/ui';
 import { getIconById } from '@/constants/categories';
@@ -154,9 +153,7 @@ export function HabitCalendarCard({
         </div>
       </div>
 
-      <div className="mb-4">
-        <StatsPanel stats={stats} />
-      </div>
+   
 
       <MonthCalendar
         days={calendarDays}

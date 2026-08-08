@@ -12,14 +12,6 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/firebase';
 import type { UserProfile } from '@/types';
 
-/**
- * Thin wrapper around the Firebase Auth SDK. Components and hooks never
- * import `firebase/auth` directly — everything goes through this module,
- * so the SDK is swappable and every call site gets consistent error
- * shapes and side effects (like ensuring a Firestore profile exists).
- */
-
-/** Explicit local persistence — session survives tab close/reopen. */
 export async function ensurePersistence(): Promise<void> {
   await setPersistence(auth, browserLocalPersistence);
 }
@@ -41,7 +33,6 @@ export async function registerWithEmail(
     email,
     displayName,
     photoURL: credential.user.photoURL,
-    activeHabitId: null,
   });
   return credential.user;
 }
@@ -83,15 +74,9 @@ export async function fetchUserProfile(uid: string): Promise<UserProfile | null>
     email: data.email as string,
     displayName: data.displayName as string,
     photoURL: (data.photoURL as string | null) ?? null,
-    activeHabitId: (data.activeHabitId as string | null) ?? null,
     createdAt:
       typeof createdAt?.toDate === 'function'
         ? createdAt.toDate().toISOString()
         : new Date().toISOString(),
   };
-}
-
-export async function setActiveHabit(uid: string, habitId: string): Promise<void> {
-  const ref = doc(db, 'users', uid);
-  await setDoc(ref, { activeHabitId: habitId }, { merge: true });
 }
