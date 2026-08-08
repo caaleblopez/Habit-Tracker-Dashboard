@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Flame, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { MonthCalendar } from '@/components/calendar';
 import { DeleteHabitModal, HabitForm } from '@/components/habits';
@@ -7,7 +7,7 @@ import { getIconById } from '@/constants/categories';
 import { useHabitCalendar } from '@/hooks/useHabitCalendar';
 import { useHabitDashboard } from '@/hooks/useHabitDashboard';
 import { useToast } from '@/hooks/useToast';
-import type { Habit, NewHabit } from '@/types';
+import type { Habit, HabitStats, NewHabit } from '@/types';
 import { toDateKey } from '@/utils/dateUtils';
 import { formatDayCount } from '@/utils/formatters';
 
@@ -16,6 +16,7 @@ interface HabitCalendarCardProps {
   onToggleDay: (habitId: string, date: Date, currentlyCompleted: boolean) => Promise<void>;
   onSaveNote: (habitId: string, date: Date, note: string) => Promise<void>;
   onDeleteNote: (habitId: string, date: Date) => Promise<void>;
+  onStatsChange: (habitId: string, stats: HabitStats) => void;
 }
 
 export function HabitCalendarCard({
@@ -23,6 +24,7 @@ export function HabitCalendarCard({
   onToggleDay,
   onSaveNote,
   onDeleteNote,
+  onStatsChange,
 }: HabitCalendarCardProps) {
   const { calendarDays, notesByDate, visibleMonthLabel, goToPreviousMonth, goToNextMonth, stats, isLoading } =
     useHabitCalendar(habit);
@@ -35,6 +37,14 @@ export function HabitCalendarCard({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const Icon = getIconById(habit.iconId);
+
+  // Reports this card's own stats up to <DashboardPage />, which sums
+  // them into the single aggregated panel shown above the whole feed.
+  // No Firestore call here — `stats` already comes from this card's one
+  // subscription in useHabitCalendar.
+  useEffect(() => {
+    onStatsChange(habit.id, stats);
+  }, [habit.id, stats, onStatsChange]);
 
   const handleToggle = (date: Date) => {
     const key = toDateKey(date);
@@ -122,7 +132,6 @@ export function HabitCalendarCard({
 
           {isMenuOpen && (
             <>
-              {/* Click-away backdrop */}
               <div className="fixed inset-0 z-10" onClick={() => setIsMenuOpen(false)} />
               <div className="absolute right-0 z-20 mt-1 w-40 animate-scale-in rounded-lg border border-border bg-surface-raised py-1 shadow-popover">
                 <button
@@ -152,8 +161,6 @@ export function HabitCalendarCard({
           )}
         </div>
       </div>
-
-   
 
       <MonthCalendar
         days={calendarDays}

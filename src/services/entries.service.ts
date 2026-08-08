@@ -38,6 +38,7 @@ function mapEntryDoc(id: string, data: Record<string, unknown>): HabitEntry {
 }
 
 export function subscribeToEntriesInRange(
+  uid: string,
   habitId: string,
   start: Date,
   end: Date,
@@ -46,6 +47,7 @@ export function subscribeToEntriesInRange(
 ): Unsubscribe {
   const entriesQuery = query(
     collection(db, ENTRIES_COLLECTION),
+    where('uid', '==', uid),
     where('habitId', '==', habitId),
     where('date', '>=', toDateKey(start)),
     where('date', '<=', toDateKey(end)),

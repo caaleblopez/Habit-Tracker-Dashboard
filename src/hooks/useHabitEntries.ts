@@ -12,6 +12,7 @@ interface UseHabitEntriesResult {
  * A single range covers both the calendar grid and the stats panel.
  */
 export function useHabitEntries(
+  uid: string | null,
   habitId: string | null,
   start: Date,
   end: Date,
@@ -23,15 +24,15 @@ export function useHabitEntries(
   const endKey = end.getTime();
 
   useEffect(() => {
-    if (!habitId) {
+    if (!uid || !habitId) {
       setEntries([]);
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
-
     const unsubscribe = subscribeToEntriesInRange(
+      uid,
       habitId,
       start,
       end,
@@ -44,10 +45,7 @@ export function useHabitEntries(
 
     return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [habitId, startKey, endKey]);
+  }, [uid, habitId, startKey, endKey]);
 
-  return {
-    entries,
-    isLoading,
-  };
+  return { entries, isLoading };
 }
