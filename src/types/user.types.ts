@@ -11,9 +11,6 @@ export interface UserProfile {
   displayName: string;
   photoURL: string | null;
   createdAt: string; // ISO-8601
-  /** The habit currently shown on the dashboard. */
-  activeHabitId: string | null;
 }
 
-/** Payload accepted when creating a profile right after sign-up. */
 export type NewUserProfile = Omit<UserProfile, 'createdAt'>;

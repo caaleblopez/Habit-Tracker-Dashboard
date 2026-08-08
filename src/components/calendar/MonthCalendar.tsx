@@ -48,7 +48,10 @@ export function MonthCalendar({
           aria-expanded={isExpanded}
         >
           {monthLabel}
-          <ChevronDown size={16} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+          <ChevronDown
+            size={16}
+            className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+          />
         </button>
         <div className="flex items-center gap-1">
           {isLoading && <span className="mr-2 text-xs text-ink-faint">Sincronizando…</span>}
@@ -91,7 +94,7 @@ export function MonthCalendar({
                 day={day}
                 color={color}
                 onToggle={onToggle}
-                onSelect={(date) =>
+                onSelect={() =>
                   setSelectedDate((current) => (current === day.date ? null : day.date))
                 }
                 isSelected={selectedDay?.date === day.date}

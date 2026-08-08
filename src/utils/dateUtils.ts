@@ -56,6 +56,16 @@ export function daysBetween(a: Date, b: Date): number {
   return Math.round((utcB - utcA) / msPerDay);
 }
 
+export function formatLongDate(date: Date): string {
+  const formatted = date.toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
 const MONTH_LABELS = [
   'January',
   'February',

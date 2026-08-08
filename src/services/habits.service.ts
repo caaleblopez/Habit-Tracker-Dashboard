@@ -23,8 +23,10 @@ function mapHabitDoc(id: string, uid: string, data: Record<string, unknown>): Ha
     id,
     uid,
     name: data.name as string,
-    emoji: (data.emoji as string) ?? '✅',
+    categoryId: (data.categoryId as string) ?? 'health',
+    iconId: (data.iconId as string) ?? 'heart',
     color: (data.color as string) ?? '#4F46E5',
+    description: (data.description as string) ?? '',
     archived: (data.archived as boolean) ?? false,
     createdAt:
       typeof (data.createdAt as { toDate?: () => Date } | undefined)?.toDate === 'function'
@@ -53,12 +55,15 @@ export function subscribeToHabits(uid: string, callback: (habits: Habit[]) => vo
     orderBy('createdAt', 'asc'),
   );
 
-  return onSnapshot(habitsQuery, (snapshot) => {
-    const habits = snapshot.docs.map((docSnap) => mapHabitDoc(docSnap.id, uid, docSnap.data()));
-    callback(habits);
-  });
+  return onSnapshot(
+    habitsQuery,
+    (snapshot) => {
+      const habits = snapshot.docs.map((docSnap) => mapHabitDoc(docSnap.id, uid, docSnap.data()));
+      callback(habits);
+    },
+    (error) => console.error('[habits] subscription failed:', error),
+  );
 }
-
 export async function createHabit(uid: string, input: NewHabit): Promise<string> {
   const ref = await addDoc(habitListRef(uid), {
     ...input,

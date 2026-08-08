@@ -8,10 +8,8 @@ interface UseHabitEntriesResult {
 }
 
 /**
- * Subscribes to every entry for `habitId` within `[start, end]`. A single
- * range covers both the calendar grid and the stats panel — see
- * services/entries.service.ts for why one composite-index query is
- * enough for both.
+ * Subscribes to every entry for `habitId` within `[start, end]`.
+ * A single range covers both the calendar grid and the stats panel.
  */
 export function useHabitEntries(
   habitId: string | null,
@@ -32,16 +30,24 @@ export function useHabitEntries(
     }
 
     setIsLoading(true);
-    const unsubscribe = subscribeToEntriesInRange(habitId, start, end, (nextEntries) => {
-      setEntries(nextEntries);
-      setIsLoading(false);
-    });
+
+    const unsubscribe = subscribeToEntriesInRange(
+      habitId,
+      start,
+      end,
+      (nextEntries) => {
+        setEntries(nextEntries);
+        setIsLoading(false);
+      },
+      () => setIsLoading(false),
+    );
 
     return unsubscribe;
-    // start/end are represented by their primitive timestamps below so the
-    // effect doesn't re-subscribe on every render due to new Date identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [habitId, startKey, endKey]);
 
-  return { entries, isLoading };
+  return {
+    entries,
+    isLoading,
+  };
 }

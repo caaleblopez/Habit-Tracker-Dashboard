@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Plus, Sprout } from 'lucide-react';
-import { CategoryFilterBar, HabitCalendarCard } from '@/components/dashboard';
+import { CategoryFilterBar, HabitCalendarCard, StatsPanel } from '@/components/dashboard';
 import { HabitForm } from '@/components/habits';
 import { Navbar } from '@/components/layout';
 import { LoadingSpinner, Modal } from '@/components/ui';
+import { useAggregatedStats } from '@/hooks/useAggregatedStats';
 import { useHabitDashboard } from '@/hooks/useHabitDashboard';
 import { useToast } from '@/hooks/useToast';
 import type { NewHabit } from '@/types';
@@ -22,6 +23,7 @@ export function DashboardPage() {
   } = useHabitDashboard();
   const { showToast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const { stats } = useAggregatedStats(habits);
 
   const handleCreateHabit = async (input: NewHabit) => {
     try {
@@ -52,6 +54,12 @@ export function DashboardPage() {
             </button>
           </div>
 
+          {habits.length > 0 && (
+            <div className="mb-8">
+              <StatsPanel stats={stats} />
+            </div>
+          )}
+
           {isLoading && habits.length === 0 && (
             <div className="flex justify-center py-16">
               <LoadingSpinner label="Cargando tus hábitos" />
@@ -60,7 +68,10 @@ export function DashboardPage() {
 
           {!isLoading && habits.length === 0 && <EmptyState />}
 
-          {!isLoading && habits.length > 0 && filteredHabits.length === 0 && (
+          {/* FIX: ya no depende de isLoading — si hay hábitos pero el filtro
+              no matchea ninguno, el mensaje se muestra siempre, sin
+              importar si algún calendario individual sigue sincronizando. */}
+          {habits.length > 0 && filteredHabits.length === 0 && (
             <p className="py-16 text-center text-sm text-ink-faint">
               Ningún hábito coincide con este filtro.
             </p>

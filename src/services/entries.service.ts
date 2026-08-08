@@ -1,8 +1,6 @@
 import {
   collection,
-  deleteDoc,
   doc,
-  getDoc,
   onSnapshot,
   query,
   serverTimestamp,
@@ -44,6 +42,7 @@ export function subscribeToEntriesInRange(
   start: Date,
   end: Date,
   callback: (entries: HabitEntry[]) => void,
+  onError?: (error: unknown) => void,
 ): Unsubscribe {
   const entriesQuery = query(
     collection(db, ENTRIES_COLLECTION),
@@ -52,49 +51,45 @@ export function subscribeToEntriesInRange(
     where('date', '<=', toDateKey(end)),
   );
 
-  return onSnapshot(entriesQuery, (snapshot) => {
-    const entries = snapshot.docs.map((docSnap) => mapEntryDoc(docSnap.id, docSnap.data()));
-    callback(entries);
-  });
-}
-
-export async function markDayComplete(uid: string, habitId: string, date: Date): Promise<void> {
-  const dateKey = toDateKey(date);
-  const existing = await getDoc(entryRef(habitId, dateKey));
-  await setDoc(entryRef(habitId, dateKey), {
-    uid,
-    habitId,
-    date: dateKey,
-    completed: true,
-    note: existing.exists() ? ((existing.data().note as string | null) ?? null) : null,
-    updatedAt: serverTimestamp(),
-  });
+  return onSnapshot(
+    entriesQuery,
+    (snapshot) => {
+      const entries = snapshot.docs.map((docSnap) => mapEntryDoc(docSnap.id, docSnap.data()));
+      callback(entries);
+    },
+    (error) => {
+      console.error('[entries] subscription failed:', error);
+      onError?.(error);
+    },
+  );
 }
 
 /**
- * Unmarks a day. If the entry carries a note, the document is kept (only
- * `completed` flips to false) so the note survives — deleting it would
- * silently destroy user-written content. Only entries with no note and
- * no longer completed are actually removed, keeping the collection free
- * of empty documents.
+ * Every write below uses `setDoc(..., { merge: true })` and never reads
+ * first. This is deliberate: a prior version called `getDoc` to check
+ * for an existing note before writing, but `getDoc` on a document that
+ * doesn't exist yet evaluates the security rule's `resource.data.uid`
+ * against a null `resource` — which Firestore treats as permission-denied,
+ * not "not found". Merge writes sidestep the problem entirely: they only
+ * touch the fields passed in, so `note` survives a completion toggle and
+ * `completed` survives a note edit, with zero reads required.
  */
+export async function markDayComplete(uid: string, habitId: string, date: Date): Promise<void> {
+  const dateKey = toDateKey(date);
+  await setDoc(
+    entryRef(habitId, dateKey),
+    { uid, habitId, date: dateKey, completed: true, updatedAt: serverTimestamp() },
+    { merge: true },
+  );
+}
+
 export async function unmarkDay(uid: string, habitId: string, date: Date): Promise<void> {
   const dateKey = toDateKey(date);
-  const existing = await getDoc(entryRef(habitId, dateKey));
-  const note = existing.exists() ? ((existing.data().note as string | null) ?? null) : null;
-
-  if (note && note.trim().length > 0) {
-    await setDoc(entryRef(habitId, dateKey), {
-      uid,
-      habitId,
-      date: dateKey,
-      completed: false,
-      note,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    await deleteDoc(entryRef(habitId, dateKey));
-  }
+  await setDoc(
+    entryRef(habitId, dateKey),
+    { uid, habitId, date: dateKey, completed: false, updatedAt: serverTimestamp() },
+    { merge: true },
+  );
 }
 
 export async function toggleDay(
@@ -110,7 +105,6 @@ export async function toggleDay(
   }
 }
 
-/** Sets or updates a day's note without touching its completed state. */
 export async function setDayNote(
   uid: string,
   habitId: string,
@@ -118,35 +112,18 @@ export async function setDayNote(
   note: string,
 ): Promise<void> {
   const dateKey = toDateKey(date);
-  const existing = await getDoc(entryRef(habitId, dateKey));
-  const completed = existing.exists() ? ((existing.data().completed as boolean) ?? false) : false;
-
-  await setDoc(entryRef(habitId, dateKey), {
-    uid,
-    habitId,
-    date: dateKey,
-    completed,
-    note,
-    updatedAt: serverTimestamp(),
-  });
+  await setDoc(
+    entryRef(habitId, dateKey),
+    { uid, habitId, date: dateKey, note, updatedAt: serverTimestamp() },
+    { merge: true },
+  );
 }
 
-/** Removes a day's note. Deletes the whole document if the day is also not completed. */
 export async function deleteDayNote(uid: string, habitId: string, date: Date): Promise<void> {
   const dateKey = toDateKey(date);
-  const existing = await getDoc(entryRef(habitId, dateKey));
-  const completed = existing.exists() ? ((existing.data().completed as boolean) ?? false) : false;
-
-  if (completed) {
-    await setDoc(entryRef(habitId, dateKey), {
-      uid,
-      habitId,
-      date: dateKey,
-      completed: true,
-      note: null,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    await deleteDoc(entryRef(habitId, dateKey));
-  }
+  await setDoc(
+    entryRef(habitId, dateKey),
+    { uid, habitId, date: dateKey, note: null, updatedAt: serverTimestamp() },
+    { merge: true },
+  );
 }
