@@ -41,7 +41,7 @@ function CalendarCellComponent({ day, color, onToggle, onSelect, isSelected }: C
       aria-label={label}
       aria-pressed={day.completed}
       style={{ backgroundColor: intensityColor(color, day.intensity) }}
-      className={`group relative h-7 w-7 rounded-md transition-transform duration-150 ${
+      className={`group relative flex h-7 w-7 items-center justify-center rounded-md transition-transform duration-150 ${
         isDisabled
           ? 'cursor-not-allowed opacity-40'
           : 'cursor-pointer hover:scale-110'
