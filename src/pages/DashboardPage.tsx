@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Plus, Sprout } from 'lucide-react';
 import { CategoryFilterBar, HabitCalendarCard, StatsPanel } from '@/components/dashboard';
 import { HabitForm } from '@/components/habits';
@@ -7,7 +7,7 @@ import { LoadingSpinner, Modal } from '@/components/ui';
 import { useAggregatedStats } from '@/hooks/useAggregatedStats';
 import { useHabitDashboard } from '@/hooks/useHabitDashboard';
 import { useToast } from '@/hooks/useToast';
-import type { NewHabit } from '@/types';
+import type { HabitStats, NewHabit } from '@/types';
 
 export function DashboardPage() {
   const {
@@ -23,7 +23,16 @@ export function DashboardPage() {
   } = useHabitDashboard();
   const { showToast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const { stats } = useAggregatedStats(habits);
+  const [statsByHabit, setStatsByHabit] = useState<Record<string, HabitStats>>({});
+
+  const aggregatedStats = useAggregatedStats(statsByHabit);
+
+  // Stable reference — passed to every card's useEffect dependency array,
+  // so it must not change identity on every DashboardPage render or it
+  // would re-trigger each card's effect in a loop.
+  const handleStatsChange = useCallback((habitId: string, stats: HabitStats) => {
+    setStatsByHabit((current) => ({ ...current, [habitId]: stats }));
+  }, []);
 
   const handleCreateHabit = async (input: NewHabit) => {
     try {
@@ -56,7 +65,7 @@ export function DashboardPage() {
 
           {habits.length > 0 && (
             <div className="mb-8">
-              <StatsPanel stats={stats} />
+              <StatsPanel stats={aggregatedStats} />
             </div>
           )}
 
@@ -68,9 +77,6 @@ export function DashboardPage() {
 
           {!isLoading && habits.length === 0 && <EmptyState />}
 
-          {/* FIX: ya no depende de isLoading — si hay hábitos pero el filtro
-              no matchea ninguno, el mensaje se muestra siempre, sin
-              importar si algún calendario individual sigue sincronizando. */}
           {habits.length > 0 && filteredHabits.length === 0 && (
             <p className="py-16 text-center text-sm text-ink-faint">
               Ningún hábito coincide con este filtro.
@@ -84,6 +90,7 @@ export function DashboardPage() {
               onToggleDay={toggleDay}
               onSaveNote={setDayNote}
               onDeleteNote={deleteDayNote}
+              onStatsChange={handleStatsChange}
             />
           ))}
         </div>
